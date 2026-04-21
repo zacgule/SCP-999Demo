@@ -1,0 +1,530 @@
+   <!DOCTYPE html>
+    <html lang="en">
+    <head>
+    <meta charset="UTF-8">
+    <title>SCP-999 Tickle Monster Game</title>
+    <style>
+      :root {
+        --cream: #FFF5E1;
+        --peach: #FFCBA4;
+        --orange: #FFDAB9;
+        --shadow: rgba(0,0,0,0.15);
+      }
+      * { box-sizing: border-box; margin:0; padding:0; }
+      body {
+        height:100vh;
+        background: linear-gradient(135deg, var(--cream), var(--peach));
+        background-size:400% 400%;
+        animation: gradientBG 12s ease infinite;
+        font-family: 'Comic Sans MS', 'Nunito', 'Quicksand', cursive, sans-serif;
+        display:flex;
+        flex-direction:column;
+        align-items:center;
+        justify-content:flex-start;
+        overflow:hidden;
+        padding:1rem;
+      }
+      @keyframes gradientBG {
+        0% {background-position:0% 50%;}
+        50% {background-position:100% 50%;}
+        100% {background-position:0% 50%;}
+      }
+      .game-container {
+        text-align:center;
+        width:100%;
+        max-width:480px;
+        position:relative;
+        z-index:2;
+      }
+      h1 {
+        color:#5a4a42;
+        margin-bottom:0.5rem;
+        font-size:1.8rem;
+        text-shadow:1px 1px 2px rgba(0,0,0,0.1);
+      }
+      #statusLog {
+        background:rgba(255,255,255,0.7);
+        border-radius:12px;
+        padding:0.8rem;
+        margin:1rem 0;
+        min-height:3.5rem;
+        max-height:120px;
+        overflow-y:auto;
+        text-align:left;
+        font-size:0.9rem;
+        line-height:1.4;
+        box-shadow:0 2px 6px var(--shadow);
+        border:1px solid rgba(200,180,160,0.3);
+      }
+      #statusLog p {
+        margin:0.2rem 0;
+        padding:0.2rem 0;
+        border-bottom:1px solid rgba(200,180,160,0.1);
+      }
+      #statusLog p:last-child { border-bottom:none; }
+      .btn {
+        background:var(--orange);
+        border:none;
+        border-radius:50px;
+        padding:0.9rem 1.6rem;
+        margin:0.4rem;
+        font-size:1rem;
+        font-weight:600;
+        cursor:pointer;
+        transition:all 0.2s ease;
+        box-shadow:0 4px 6px var(--shadow);
+        letter-spacing:0.5px;
+      }
+      .btn:hover {
+        transform:translateY(-2px);
+        box-shadow:0 6px 8px var(--shadow);
+        background:#ffc08f;
+      }
+      .btn:active {
+        transform:translateY(0);
+      }
+      #happinessMeter {
+        width:100%;
+        max-width:300px;
+        height:20px;
+        background:rgba(255,255,255,0.5);
+        border-radius:10px;
+        overflow:hidden;
+        margin:1.2rem auto;
+        box-shadow:inset 0 2px 4px rgba(0,0,0,0.1);
+      }
+      #happinessBar {
+        height:100%;
+        background:linear-gradient(to right, #ff9a9e, #fad0c4);
+        width:0%;
+        transition:width 0.4s ease;
+      }
+      #canvasWrapper {
+        display:inline-block;
+        animation:idleBob 3s ease-in-out infinite;
+      }
+      @keyframes idleBob {
+        0%,100% {transform:translateY(0);}
+        50% {transform:translateY(-8px);}
+      }
+      #scpCanvas {
+        display:block;
+        background:none;
+      }
+      .squish {
+        animation:squish 0.3s ease;
+      }
+      @keyframes squish {
+        0% {transform:scaleX(1) scaleY(1);}
+        30% {transform:scaleX(1.2) scaleY(0.8);}
+        60% {transform:scaleX(0.9) scaleY(1.1);}
+        100% {transform:scaleX(1) scaleY(1);}
+      }
+      .footer {
+        margin-top:auto;
+        padding-top:1rem;
+        font-size:0.85rem;
+        color:#5a4a42;
+        text-align:center;
+        width:100%;
+        max-width:480px;
+      }
+      .typewriter {
+        overflow:hidden;
+        border-right: .15em solid orange;
+        white-space:nowrap;
+        margin:0 auto;
+        letter-spacing:.05em;
+        animation: typing 3.5s steps(40, end) 1s normal both,
+                   blink-caret .75s step-end infinite;
+      }
+      @keyframes typing {
+        from { width:0 }
+        to   { width:100% }
+      }
+      @keyframes blink-caret {
+        from, to { border-color:transparent }
+        50% { border-color:orange }
+      }
+    </style>
+    </head>
+    <body>
+    <div class="game-container">
+      <h1>SCP-999 &mdash; The Tickle Monster</h1>
+      <div id="statusLog"></div>
+      <div id="canvasWrapper">
+        <canvas id="scpCanvas" width="280" height="280"></canvas>
+      </div>
+      <div>
+        <button class="btn" id="petBtn">Pet 999</button>
+        <button class="btn" id="feedBtn">Feed Candy</button>
+        <button class="btn" id="tickleBtn">Tickle</button>
+        <button class="btn" id="soundBtn">Mute Sounds</button>
+      </div>
+      <div id="happinessMeter"><div id="happinessBar"></div></div>
+    </div>
+    <div class="footer">
+      <div class="typewriter">Containment Status: Secure. Morale: Dangerously High.</div>
+    </div>
+
+    <script>
+      const canvas = document.getElementById('scpCanvas');
+      const ctx = canvas.getContext('2d');
+      const statusLog = document.getElementById('statusLog');
+      const petBtn = document.getElementById('petBtn');
+      const feedBtn = document.getElementById('feedBtn');
+      const tickleBtn = document.getElementById('tickleBtn');
+      const soundBtn = document.getElementById('soundBtn');
+      const happinessBar = document.getElementById('happinessBar');
+      const canvasWrapper = document.getElementById('canvasWrapper');
+
+      let happiness = 0;
+      let squishTimeout = null;
+
+      // Audio setup
+      let audioCtx;
+      let musicStarted = false;
+      let isMuted = false;
+      let musicPlaying = false;
+
+      function initAudio() {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+      }
+
+      function playNote(frequency, duration, type = 'sine', volume = 0.3) {
+        if (isMuted) return;
+        if (!audioCtx) return;
+        const oscillator = audioCtx.createOscillator();
+        const gainNode = audioCtx.createGain();
+        oscillator.connect(gainNode);
+        gainNode.connect(audioCtx.destination);
+        oscillator.frequency.setValueAtTime(frequency, audioCtx.currentTime);
+        oscillator.type = type;
+        gainNode.gain.setValueAtTime(volume, audioCtx.currentTime);
+        gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+        oscillator.start(audioCtx.currentTime);
+        oscillator.stop(audioCtx.currentTime + duration);
+      }
+
+      function playGiggle() {
+        // Cute giggle: series of high pitches
+        const notes = [800, 900, 1000, 1100, 1200];
+        notes.forEach((freq, i) => {
+          setTimeout(() => playNote(freq, 0.1, 'sine', 0.2), i * 50);
+        });
+      }
+
+      function playMunch() {
+        // Munch sound: low crunch
+        playNote(200, 0.2, 'sawtooth', 0.3);
+        setTimeout(() => playNote(150, 0.2, 'sawtooth', 0.3), 100);
+      }
+
+      function playBubbles() {
+        // Bubbly tickle sound
+        for (let i = 0; i < 5; i++) {
+          setTimeout(() => playNote(600 + Math.random() * 400, 0.1, 'sine', 0.15), i * 100);
+        }
+      }
+
+      function playBackgroundMusic() {
+        if (!audioCtx || musicStarted || isMuted) return;
+        musicStarted = true;
+        musicPlaying = true;
+        // Simple relaxing melody: C E G C (arpeggio)
+        const melody = [261.63, 329.63, 392.00, 523.25]; // C4, E4, G4, C5
+        let noteIndex = 0;
+        const playNextNote = () => {
+          if (isMuted) {
+            musicPlaying = false;
+            return;
+          }
+          playNote(melody[noteIndex], 0.5, 'triangle', 0.1);
+          noteIndex = (noteIndex + 1) % melody.length;
+          setTimeout(playNextNote, 600); // Loop every 600ms
+        };
+        playNextNote();
+      }
+
+      function toggleSound() {
+        isMuted = !isMuted;
+        const soundBtn = document.getElementById('soundBtn');
+        if (isMuted) {
+          soundBtn.textContent = 'Unmute Sounds';
+          musicPlaying = false;
+          musicStarted = false; // Allow restart
+        } else {
+          soundBtn.textContent = 'Mute Sounds';
+          if (musicStarted) {
+            playBackgroundMusic(); // Restart if was playing
+          }
+        }
+      }
+      let faceState = 'idle'; // idle, happy, feedO, feedSmile, tickle
+      let tickleInterval = null;
+      let ticklePhase = 0;
+
+      // ---- Particles ----
+      const particles = [];
+
+      function drawSCP999() {
+        ctx.clearRect(0,0,canvas.width,canvas.height);
+        const cx = canvas.width/2;
+        const cy = canvas.height/2;
+        const radius = 100;
+
+        // Blob (simple circle with subtle shading)
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, 0, Math.PI*2);
+        ctx.fillStyle = 'rgba(255,220,180,0.9)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(200,160,130,0.4)';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+
+        // Eyes
+        const eyeOffsetX = 25;
+        const eyeOffsetY = -15;
+        const eyeSize = 22;
+        const pupilSize = 10;
+        // left eye
+        ctx.beginPath();
+        ctx.arc(cx - eyeOffsetX, cy + eyeOffsetY, eyeSize, 0, Math.PI*2);
+        ctx.fillStyle = 'white';
+        ctx.fill();
+        ctx.strokeStyle = '#000';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        // pupil left
+        ctx.beginPath();
+        ctx.arc(cx - eyeOffsetX, cy + eyeOffsetY, pupilSize, 0, Math.PI*2);
+        ctx.fillStyle = 'black';
+        ctx.fill();
+        // catchlight
+        ctx.beginPath();
+        ctx.arc(cx - eyeOffsetX - 4, cy + eyeOffsetY - 4, 3, 0, Math.PI*2);
+        ctx.fillStyle = 'white';
+        ctx.fill();
+        // right eye
+        ctx.beginPath();
+        ctx.arc(cx + eyeOffsetX, cy + eyeOffsetY, eyeSize, 0, Math.PI*2);
+        ctx.fillStyle = 'white';
+        ctx.fill();
+        ctx.strokeStyle = '#000';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        // pupil right
+        ctx.beginPath();
+        ctx.arc(cx + eyeOffsetX, cy + eyeOffsetY, pupilSize, 0, Math.PI*2);
+        ctx.fillStyle = 'black';
+        ctx.fill();
+        // catchlight right
+        ctx.beginPath();
+        ctx.arc(cx + eyeOffsetX - 4, cy + eyeOffsetY - 4, 3, 0, Math.PI*2);
+        ctx.fillStyle = 'white';
+        ctx.fill();
+
+        // Mouth based on state
+        ctx.strokeStyle = '#000';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        switch(faceState) {
+          case 'idle':
+            // tiny cat-like mouth :3
+            ctx.arc(cx, cy + 20, 8, 0, Math.PI);
+            ctx.stroke();
+            break;
+          case 'happy':
+            // closed happy arches ^ ^
+            ctx.arc(cx - 12, cy + 20, 6, 0, Math.PI);
+            ctx.arc(cx + 12, cy + 20, 6, 0, Math.PI);
+            ctx.stroke();
+            break;
+          case 'feedO':
+            // large circle O
+            ctx.arc(cx, cy + 20, 12, 0, Math.PI*2);
+            ctx.stroke();
+            break;
+          case 'feedSmile':
+            // wide smile
+            ctx.arc(cx, cy + 30, 18, 0, Math.PI);
+            ctx.stroke();
+            break;
+          case 'tickle':
+            // wavy line
+            const points = 6;
+            const waveAmp = 6;
+            ctx.moveTo(cx - 20, cy + 20);
+            for(let i=0;i<=points;i++){
+              const x = cx - 20 + (40/points)*i;
+              const y = cy + 20 + (i%2===0 ? -waveAmp : waveAmp);
+              ctx.lineTo(x,y);
+            }
+            ctx.stroke();
+            break;
+        }
+      }
+
+      function resetFaceState(){
+        faceState = 'idle';
+        clearInterval(tickleInterval);
+        tickleInterval = null;
+        ticklePhase = 0;
+      }
+
+      // ---- Animations ----
+      function petAction(){
+        initAudio();
+        playBackgroundMusic();
+        faceState = 'happy';
+        triggerSquish();
+        addMessage("999 giggles and nuzzles your hand! You feel a wave of pure happiness.");
+        increaseHappiness(8);
+        spawnEmojis('❤️✨');
+        playGiggle();
+      }
+      function feedAction(){
+        initAudio();
+        playBackgroundMusic();
+        faceState = 'feedO';
+        triggerSquish();
+        addMessage("999 loves the candy! It smells like your favorite childhood memory.");
+        increaseHappiness(12);
+        spawnEmojis('🍊✨');
+        playMunch();
+        // spawn orange particles
+        for(let i=0;i<5;i++){
+          spawnParticle(canvas.width/2 + (Math.random()-0.5)*40, 20, '#ff8c00', 2, 1.5);
+        }
+        setTimeout(()=>{ faceState='feedSmile'; },150);
+        setTimeout(()=>{ faceState='idle'; },400);
+      }
+      function tickleAction(){
+        initAudio();
+        playBackgroundMusic();
+        faceState = 'tickle';
+        // rapid squish loop
+        clearInterval(tickleInterval);
+        tickleInterval = setInterval(()=>{
+          ticklePhase = (ticklePhase+1)%4;
+          // minor variations via faceState? keep tickle state, just let draw handle wavy mouth
+        },100);
+        triggerSquish();
+        addMessage("GURGLE! GURGLE! (SCP-999 is completely overjoyed!)");
+        increaseHappiness(15);
+        spawnEmojis('❤️✨🍊');
+        playBubbles();
+        // bubbles
+        for(let i=0;i<10;i++){
+          spawnParticle(canvas.width/2 + (Math.random()-0.5)*60, canvas.height-20, 'rgba(255,180,100,0.6)', 4, 2.5);
+        }
+        setTimeout(()=>{
+          clearInterval(tickleInterval);
+          tickleInterval = null;
+          faceState = 'idle';
+        },1500);
+      }
+
+      function triggerSquish(){
+        canvasWrapper.classList.add('squish');
+        if(squishTimeout) clearTimeout(squishTimeout);
+        squishTimeout = setTimeout(()=>{ canvasWrapper.classList.remove('squish'); },300);
+      }
+
+      function addMessage(msg){
+        const p = document.createElement('p');
+        p.textContent = msg;
+        statusLog.prepend(p);
+        // keep only last 6 messages
+        while(statusLog.children.length>6){
+          statusLog.removeChild(statusLog.lastChild);
+        }
+      }
+
+      function increaseHappiness(amt){
+        happiness = Math.min(100, happiness+amt);
+        happinessBar.style.width = happiness+'%';
+        if(happiness>=100){
+          setTimeout(()=>{
+            happiness = 0;
+            happinessBar.style.width = '0%';
+            addMessage("999 is so happy it melted into a puddle of pure bliss!");
+          },500);
+        }
+      }
+
+      function spawnParticle(x,y,color,size,speed){
+        particles.push({
+          x:x, y:y,
+          vx:(Math.random()-0.5)*2,
+          vy:-speed - Math.random()*1.5,
+          radius:size,
+          color:color,
+          life:1.0,
+          decay:0.015+Math.random()*0.01
+        });
+      }
+
+      function updateParticles(){
+        for(let i=particles.length-1;i>=0;i--){
+          const p = particles[i];
+          p.x += p.vx;
+          p.y += p.vy;
+          p.life -= p.decay;
+          if(p.life<=0){
+            particles.splice(i,1);
+            continue;
+          }
+          ctx.globalAlpha = p.life;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.radius, 0, Math.PI*2);
+          ctx.fillStyle = p.color;
+          ctx.fill();
+          ctx.globalAlpha = 1;
+        }
+      }
+
+      function spawnEmojis(str){
+        const container = document.createElement('div');
+        container.style.position = 'fixed';
+        container.style.left = '50%';
+        container.style.top = '50%';
+        container.style.transform = 'translate(-50%,-50%)';
+        container.style.pointerEvents = 'none';
+        container.style.fontSize = '2rem';
+        container.style.userSelect = 'none';
+        container.innerHTML = str;
+        document.body.appendChild(container);
+        const float = setInterval(()=>{
+          frame++;
+          const offsetY = -frame*2;
+          const opacity = 1 - frame/60;
+          container.style.transform = `translate(-50%, calc(-50% + ${offsetY}px))`;
+          container.style.opacity = opacity;
+          if(frame>=60){
+            clearInterval(float);
+            container.remove();
+          }
+        },16);
+      }
+
+      // main loop
+      function loop(){
+        drawSCP999();
+        updateParticles();
+        requestAnimationFrame(loop);
+      }
+
+      // event listeners
+      petBtn.addEventListener('click', petAction);
+      feedBtn.addEventListener('click', feedAction);
+      tickleBtn.addEventListener('click', tickleAction);
+      soundBtn.addEventListener('click', toggleSound);
+
+      // start
+      loop();
+    </script>
+    </body>
+    </html>
